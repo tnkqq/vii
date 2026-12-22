@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+
+  release:
+    needs: windows-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: |
+          go test ./...
+          go vet ./...
+      - name: Build archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/linux-amd64 dist/windows-amd64
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o dist/linux-amd64/vii ./cmd/vii
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o dist/windows-amd64/vii.exe ./cmd/vii
+          tar -C dist/linux-amd64 -czf dist/vii-linux-amd64.tar.gz vii
+          (cd dist/windows-amd64 && python3 -m zipfile -c ../vii-windows-amd64.zip vii.exe)
+          (cd dist && sha256sum vii-linux-amd64.tar.gz vii-windows-amd64.zip > SHA256SUMS)
+          cp install/linux.sh dist/install.sh
+          cp install/windows.ps1 dist/install.ps1
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/vii-linux-amd64.tar.gz dist/vii-windows-amd64.zip dist/SHA256SUMS dist/install.sh dist/install.ps1 --verify-tag --generate-notes
