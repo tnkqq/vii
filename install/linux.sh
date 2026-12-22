@@ -24,9 +24,16 @@ download() {
   elif ! curl -fsSL "${release_base%/}/$name" -o "$work_dir/$name"; then
     if [[ "$release_base" == "$default_release_base" ]] && command -v gh >/dev/null 2>&1; then
       rm -f -- "$work_dir/$name"
-      gh release download --repo "$repo" --pattern "$name" --dir "$work_dir"
+      if ! gh release download --repo "$repo" --pattern "$name" --dir "$work_dir"; then
+        echo "Не удалось скачать $name. Опубликуйте тег v* и дождитесь workflow Release: https://github.com/$repo/actions" >&2
+        return 1
+      fi
     else
-      echo "Не удалось скачать $name" >&2
+      if [[ "$release_base" == "$default_release_base" ]]; then
+        echo "Не удалось скачать $name. Опубликуйте тег v* и дождитесь workflow Release: https://github.com/$repo/actions" >&2
+      else
+        echo "Не удалось скачать $name из $release_base" >&2
+      fi
       return 1
     fi
   fi

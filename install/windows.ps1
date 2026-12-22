@@ -22,15 +22,18 @@ function Get-Asset([string]$Name) {
     try {
         Invoke-WebRequest -Uri ($ReleaseBaseUrl.TrimEnd('/') + '/' + $Name) -OutFile $destination -UseBasicParsing
     } catch {
-        if ($ReleaseBaseUrl -ne $defaultReleaseBase -or -not (Get-Command gh -ErrorAction SilentlyContinue)) {
-            throw
+        if ($ReleaseBaseUrl -ne $defaultReleaseBase) {
+            throw "Could not download $Name from $ReleaseBaseUrl"
+        }
+        if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+            throw "Could not download $Name. Push a v* tag and wait for the Release workflow: https://github.com/$repo/actions"
         }
         if (Test-Path -LiteralPath $destination) {
             Remove-Item -LiteralPath $destination -Force
         }
         & gh release download --repo $repo --pattern $Name --dir $workDir
         if ($LASTEXITCODE -ne 0) {
-            throw "Could not download $Name from GitHub Release"
+            throw "Could not download $Name from GitHub Release. Push a v* tag and wait for the Release workflow: https://github.com/$repo/actions"
         }
     }
 }
